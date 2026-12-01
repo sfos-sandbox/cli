@@ -2,7 +2,9 @@ package cli
 
 import "unicode"
 
-// lexicographicLess compares strings alphabetically considering case.
+// lexicographicLess compares strings alphabetically considering case:
+// letters compare case-insensitively rune by rune, and on a tie the rune
+// with the lower code point (upper case for ASCII) sorts first.
 func lexicographicLess(i, j string) bool {
 	iRunes := []rune(i)
 	jRunes := []rune(j)

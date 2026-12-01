@@ -906,6 +906,60 @@ func TestCommand_RunDefaultCommand(t *testing.T) {
 	}
 }
 
+func TestCommand_RunUnknownDefaultCommandIsIgnored(t *testing.T) {
+	newCmd := func(defaultCmd string, rootArgs, helloArgs *[]string, helloCount *int) *Command {
+		return &Command{
+			Name:           "greet",
+			DefaultCommand: defaultCmd,
+			Commands: []*Command{
+				{
+					Name: "hello",
+					Action: func(_ context.Context, c *Command) error {
+						*helloCount++
+						*helloArgs = c.Args().Slice()
+						return nil
+					},
+				},
+			},
+			Action: func(_ context.Context, c *Command) error {
+				*rootArgs = c.Args().Slice()
+				return nil
+			},
+		}
+	}
+
+	t.Run("unknown default is ignored", func(t *testing.T) {
+		var rootArgs, helloArgs []string
+		helloCount := 0
+		cmd := newCmd("helo", &rootArgs, &helloArgs, &helloCount)
+
+		require.NoError(t, cmd.Run(buildTestContext(t), []string{"greet", "alice", "bob"}))
+		assert.Equal(t, []string{"alice", "bob"}, rootArgs)
+		assert.Equal(t, 0, helloCount)
+	})
+
+	t.Run("unknown default with no args", func(t *testing.T) {
+		var rootArgs, helloArgs []string
+		helloCount := 0
+		cmd := newCmd("helo", &rootArgs, &helloArgs, &helloCount)
+
+		require.NoError(t, cmd.Run(buildTestContext(t), []string{"greet"}))
+		assert.Empty(t, rootArgs)
+		assert.Equal(t, 0, helloCount)
+	})
+
+	t.Run("known default still runs subcommand", func(t *testing.T) {
+		var rootArgs, helloArgs []string
+		helloCount := 0
+		cmd := newCmd("hello", &rootArgs, &helloArgs, &helloCount)
+
+		require.NoError(t, cmd.Run(buildTestContext(t), []string{"greet", "alice"}))
+		assert.Equal(t, 1, helloCount)
+		assert.Equal(t, []string{"alice"}, helloArgs)
+		assert.Nil(t, rootArgs)
+	})
+}
+
 var defaultCommandSubCommandTests = []struct {
 	cmdName        string
 	subCmd         string

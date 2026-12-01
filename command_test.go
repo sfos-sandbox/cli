@@ -906,6 +906,34 @@ func TestCommand_RunDefaultCommand(t *testing.T) {
 	}
 }
 
+func TestCommand_RunDefaultCommandPreservesPositionalArgs(t *testing.T) {
+	for _, test := range []struct {
+		defaultCommand string
+		wantAction     string
+	}{
+		{"helo", "greet"},
+		{"hello", "hello"},
+	} {
+		t.Run(test.defaultCommand, func(t *testing.T) {
+			called := false
+			action := func(_ context.Context, c *Command) error {
+				called = true
+				assert.Equal(t, test.wantAction, c.Name)
+				assert.Equal(t, []string{"alice", "bob"}, c.Args().Slice())
+				return nil
+			}
+			cmd := &Command{
+				Name:           "greet",
+				DefaultCommand: test.defaultCommand,
+				Action:         action,
+				Commands:       []*Command{{Name: "hello", Action: action}},
+			}
+			assert.NoError(t, cmd.Run(buildTestContext(t), []string{"greet", "alice", "bob"}))
+			assert.True(t, called)
+		})
+	}
+}
+
 var defaultCommandSubCommandTests = []struct {
 	cmdName        string
 	subCmd         string

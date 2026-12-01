@@ -279,18 +279,12 @@ func (cmd *Command) run(ctx context.Context, osArgs []string) (_ context.Context
 			tracef("suggested command name=%1[q] (cmd=%[2]q)", name, cmd.Name)
 		}
 		subCmd = cmd.Command(name)
-		if subCmd == nil {
-			hasDefault := cmd.DefaultCommand != ""
-
-			if hasDefault {
+		if subCmd == nil && cmd.DefaultCommand != "" {
+			subCmd = cmd.Command(cmd.DefaultCommand)
+			if subCmd != nil {
 				tracef("using default command=%[1]q (cmd=%[2]q)", cmd.DefaultCommand, cmd.Name)
-			}
-
-			if hasDefault {
-				argsWithDefault := cmd.argsWithDefaultCommand(cmd.parsedArgs)
-				tracef("using default command args=%[1]q (cmd=%[2]q)", argsWithDefault, cmd.Name)
-				subCmd = cmd.Command(argsWithDefault.First())
-				cmd.parsedArgs = argsWithDefault
+				cmd.parsedArgs = cmd.argsWithDefaultCommand(cmd.parsedArgs)
+				tracef("using default command args=%[1]q (cmd=%[2]q)", cmd.parsedArgs, cmd.Name)
 			}
 		}
 	} else if cmd.DefaultCommand != "" {

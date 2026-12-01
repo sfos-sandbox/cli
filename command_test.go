@@ -906,6 +906,55 @@ func TestCommand_RunDefaultCommand(t *testing.T) {
 	}
 }
 
+func TestCommand_RunUnmatchedDefaultCommandDoesNotLeakIntoArgs(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		wantArgs []string
+		wantSub  bool
+	}{
+		{name: "single arg", args: []string{"greet", "alice"}, wantArgs: []string{"alice"}},
+		{name: "multiple args", args: []string{"greet", "alice", "bob"}, wantArgs: []string{"alice", "bob"}},
+		{name: "subcommand still runs", args: []string{"greet", "hello", "alice"}, wantSub: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var rootArgs []string
+			rootRan := false
+			subRan := false
+			cmd := &Command{
+				Name:           "greet",
+				DefaultCommand: "helo",
+				Commands: []*Command{
+					{
+						Name: "hello",
+						Action: func(context.Context, *Command) error {
+							subRan = true
+							return nil
+						},
+					},
+				},
+				Action: func(_ context.Context, c *Command) error {
+					rootRan = true
+					rootArgs = c.Args().Slice()
+					return nil
+				},
+			}
+
+			require.NoError(t, cmd.Run(buildTestContext(t), test.args))
+			if test.wantSub {
+				assert.True(t, subRan)
+				assert.False(t, rootRan)
+				return
+			}
+			assert.False(t, subRan)
+			assert.True(t, rootRan)
+			assert.Equal(t, test.wantArgs, rootArgs)
+		})
+	}
+}
+
 var defaultCommandSubCommandTests = []struct {
 	cmdName        string
 	subCmd         string

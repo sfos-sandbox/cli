@@ -7843,6 +7843,48 @@ func TestDefaultCommandWithSubcommandFlags(t *testing.T) {
 	assert.True(t, actionExecuted, "expected run1 action to be executed")
 }
 
+func TestDefaultCommandUnmatchedDoesNotLeakIntoArgs(t *testing.T) {
+	// When DefaultCommand names no existing sub-command, the root Action
+	// must receive exactly the arguments the user typed.
+	tests := []struct {
+		name     string
+		args     []string
+		expected []string
+	}{
+		{name: "single arg", args: []string{"greet", "alice"}, expected: []string{"alice"}},
+		{name: "multiple args", args: []string{"greet", "alice", "bob"}, expected: []string{"alice", "bob"}},
+		{name: "no args", args: []string{"greet"}, expected: []string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			helloRan := false
+			cmd := &Command{
+				Name:           "greet",
+				DefaultCommand: "helo",
+				Commands: []*Command{
+					{
+						Name: "hello",
+						Action: func(context.Context, *Command) error {
+							helloRan = true
+							return nil
+						},
+					},
+				},
+				Action: func(_ context.Context, cmd *Command) error {
+					got = cmd.Args().Slice()
+					return nil
+				},
+			}
+
+			require.NoError(t, cmd.Run(buildTestContext(t), tt.args))
+			assert.False(t, helloRan)
+			assert.Equal(t, tt.expected, got)
+		})
+	}
+}
+
 func TestDefaultCommandWithShortFlag(t *testing.T) {
 	// Covers the short-flag splitting path in parseFlags when DefaultCommand is set
 	actionRun := false
